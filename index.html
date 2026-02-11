@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Крестики‑нолики</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; font-family: 'Segoe UI', Arial, sans-serif; }
+
+    body {
+      background:
+        linear-gradient(135deg, #667eea 0%, #764ba2 100%),
+        radial-gradient(circle at 10% 10%, rgba(255,255,255,0.1) 0%, transparent 20%),
+        radial-gradient(circle at 90% 90%, rgba(255,255,255,0.1) 0%, transparent 20%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-image:
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><text x="0" y="16" font-family="Arial" font-size="16" fill="rgba(255,255,255,0.2)">✗</text></svg>'),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="8" stroke="rgba(255,255,255,0.2)" stroke-width="2" fill="none"/></svg>');
+      background-size: 50px 50px;
+      background-position:
+        calc(0 * 50px) calc(0 * 50px),
+        calc(1 * 50px) calc(1 * 50px),
+        calc(2 * 50px) calc(2 * 50px),
+        calc(3 * 50px) calc(3 * 50px);
+      opacity: 0.4;
+      z-index: -1;
+      animation: fadeIn 2s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 0.4; }
+    }
+
+    .app-wrapper {
+      width: 90%;
+      max-width: 450px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .title {
+      color: white;
+      font-size: 2.8rem;
+      font-weight: 700;
+      margin-bottom: 40px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      letter-spacing: -1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      animation: titleSlideIn 0.8s ease-out forwards;
+      opacity: 0;
+    }
+
+    @keyframes titleSlideIn {
+      0% { transform: translateY(-50px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .title-icon {
+      font-size: 2rem;
+      color: #ff6b6b;
+    }
+
+    .menu, .game, .nickname-screen, .online-screen {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 25px;
+      padding: 30px 20px;
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .menu {
+      animation: menuSlideIn 0.7s ease-out 0.3s forwards;
+      opacity: 0;
+      transform: translateX(-30px);
+    }
+
+    @keyframes menuSlideIn {
+      0% { opacity: 0; transform: translateX(-30px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 18px 0;
+      margin: 16px 0;
+      background: linear-gradient(45deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1));
+      color: white;
+      border: none;
+      border-radius: 50px;
+      font-size: 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+      border: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: linear-gradient(45deg, rgba(255,255,255,0.1), rgba(255,255,255,0.3));
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: -1;
+    }
+
+    .btn:hover::before { opacity: 1; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0, 0, 0, 0.22); }
+    .btn:active { transform: translateY(0); }
+
+    .icon { font-size: 1.4rem; }
+    .icon.robot { color: #fff; }
+    .icon.xo { color: #ff6b6b; }
+
+    .btn-1p  { background: linear-gradient(45deg, #ff6b6b, #ff8e8e); }
+    .btn-2p  { background: linear-gradient(45deg, #4ecdc4, #5ed7d4); }
+    .btn-online { background: linear-gradient(45deg, #45b7d1, #5bc4e0); }
+
+    /* Игровое поле */
+    .game, .online-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .cell {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 3.5rem;
+      font-weight: bold;
+      color: white;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: all 0.3s ease;
+      user-select: none;
+    }
+
+    .cell:hover:not(.disabled) {
+      background: rgba(255, 255, 255, 0.2);
+      transform: scale(1.05);
+    }
+
+    .cell.disabled {
+      cursor: not-allowed;
+      opacity: 0.9;
+    }
+
+    .cell.x { color: #ff6b6b; }
+    .cell.o { color: #4ecdc4; }
+
+    .cell.win {
+      background: rgba(255, 255, 255, 0.3);
+      box-shadow: 0 0 25px rgba(255, 255, 255, 0.5);
+    }
+
+    .game-status {
+      color: white;
+      font-size: 1.4rem;
+      font-weight: 600;
+      min-height: 2.2rem;
+      margin: 10px 0;
+      text-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+
+    .btn-back {
+      background: linear-gradient(45deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      width: 80%;
+      margin-top: 10px;
+    }
+
+    .btn-back:hover {
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+
+    /* Анимация появления экранов */
+    @keyframes screenFadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .game.active, .online-screen.active {
+      display: flex;
+      animation: screenFadeIn 0.5s ease-out forwards;
+    }
+
+    /* Экран ввода никнейма */
+    .nickname-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nickname-screen.active {
+      display: flex;
+      animation: screenFadeIn 0.5s ease-out forwards;
+    }
+
+    .nickname-input {
+      width: 100%;
+      padding: 16px 20px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50px;
+      color: white;
+      font-size: 1.1rem;
+      text-align: center;
+      outline: none;
+      transition: all 0.3s ease;
+    }
+
+    .nickname-input:focus {
+      background: rgba(255, 255, 255, 0.25);
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+
+    .nickname-input::placeholder {
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .current-nickname {
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 1rem;
+      margin-top: -10px;
+      margin-bottom: 15px;
+    }
+
+    .current-nickname span {
+      font-weight: bold;
+      color: #4ecdc4;
+    }
+
+    /* Стили для онлайн-экрана */
+    .rooms-list {
+      width: 100%;
+      max-height: 200px;
+      overflow-y: auto;
+      margin: 15px 0;
+      padding: 10px;
+      background: rgba(0,0,0,0.1);
+      border-radius: 12px;
+    }
+
+    .room-item {
+      padding: 12px;
+      margin: 5px 0;
+      background: rgba(255,255,255,0.08);
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .room-item:hover {
+      background: rgba(255,255,255,0.12);
+    }
+
+    .room-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .room-name {
+      color: white;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .room-details {
+      color: rgba(255,255,255,0.7);
+      font-size: 0.85rem;
+      display: flex;
+      gap: 8px;
+    }
+
+    .join-btn {
+      padding: 8px 16px;
+      background: #4ecdc4;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.3s ease;
+    }
+
+    .join-btn:hover {
+      background: #3db3aa;
+      transform: translateY(-1px);
+    }
+
+    .room-info-panel {
+      margin-top: 20px;
+      text-align: left;
+      background: rgba(255,255,255,0.1);
+      padding: 15px;
+      border-radius: 12px;
+      width: 100%;
+    }
+
+    .room-info-panel p {
+      color: white;
+      margin: 0 0 10px 0;
+    }
+
+    .room-id-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .room-id-input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.1);
+      color: white;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    .players-count {
+      color: rgba(255,255,255,0.7);
+      font-size: 0.9rem;
+    }
+
+    .buttons-row {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    /* Стиль для статуса ожидания */
+    .waiting-status {
+      color: rgba(255,255,255,0.8);
+      font-size: 1rem;
+      margin-top: 10px;
+      font-style: italic;
+    }
+
+    /* Стили для присоединения по ID */
+    .join-by-id {
+      margin: 15px 0;
+      padding: 10px;
+      background: rgba(0,0,0,0.1);
+      border-radius: 12px;
+    }
+
+    .join-by-id p {
+      color: white;
+      margin: 0 0 10px 0;
+      font-weight: 600;
+    }
+
+    .join-input-container {
+      display: flex;
+      gap: 10px;
+    }
+
+    .join-by-id-input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.1);
+      color: white;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    .join-by-id-input::placeholder {
+      color: rgba(255,255,255,0.6);
+    }
+
+    /* Статус подключения WebSocket */
+    .connection-status {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      z-index: 1000;
+      transition: all 0.3s ease;
+    }
+
+    .connection-status.connected {
+      background: rgba(76, 175, 80, 0.2);
+      color: #4CAF50;
+      border: 2px solid #4CAF50;
+    }
+
+    .connection-status.disconnected {
+      background: rgba(244, 67, 54, 0.2);
+      color: #F44336;
+      border: 2px solid #F44336;
+    }
+
+    .connection-status.connecting {
+      background: rgba(255, 193, 7, 0.2);
+      color: #FFC107;
+      border: 2px solid #FFC107;
+    }
+
+    /* Заголовок списка комнат */
+    .rooms-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .refresh-btn {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: white;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.3s;
+    }
+
+    .refresh-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    /* Пустой список */
+    .empty-list {
+      color: rgba(255,255,255,0.6);
+      text-align: center;
+      padding: 20px;
+      font-style: italic;
+    }
+
+    /* Создание комнаты */
+    .create-room-panel {
+      background: rgba(255,255,255,0.08);
+      padding: 15px;
+      border-radius: 12px;
+      margin: 15px 0;
+    }
+
+    .create-room-input {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.1);
+      color: white;
+      border-radius: 8px;
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    .create-room-input::placeholder {
+      color: rgba(255,255,255,0.6);
+    }
+  </style>
+</head>
+<body>
+  <!-- Статус подключения -->
+  <div class="connection-status disconnected" id="connectionStatus">
+    🔴 Отключено
+  </div>
+
+  <div class="app-wrapper">
+    <!-- Заголовок -->
+    <h1 class="title">
+      Крестики‑нолики
+      <span class="title-icon">✗○</span>
+    </h1>
+
+    <!-- Меню выбора режима -->
+    <div class="menu" id="menu">
+      <div class="current-nickname" id="currentNicknameDisplay">
+        Играете как: <span id="nicknameDisplay">Гость</span>
+      </div>
+      <button class="btn btn-1p" data-mode="1p">
+        <span class="icon">○</span>
+        <span class="icon robot">🤖</span>
+        1 Игрок
+      </button>
+
+      <button class="btn btn-2p" data-mode="2p">
+        <span class="icon xo">✗○</span>
+        2 Игрока
+      </button>
+
+      <button class="btn btn-online" id="onlineBtn">
+        <span class="icon">🌐</span>
+        Онлайн (WebSocket)
+      </button>
+
+      <button class="btn btn-back" id="changeNicknameBtn">
+        <span class="icon">👤</span>
+        Сменить никнейм
+      </button>
+    </div>
+
+    <!-- Экран ввода никнейма -->
+    <div class="nickname-screen" id="nicknameScreen">
+      <div class="game-status">Введите ваш никнейм</div>
+      <input type="text" class="nickname-input" id="nicknameInput" 
+             placeholder="Ваш никнейм" maxlength="20" autocomplete="off">
+      <button class="btn btn-2p" id="saveNicknameBtn">
+        <span class="icon">💾</span>
+        Сохранить и начать играть
+      </button>
+      <button class="btn btn-back" id="cancelNicknameBtn">
+        <span class="icon">←</span>
+        Назад
+      </button>
+    </div>
+
+    <!-- Экран онлайн-игр -->
+    <div class="online-screen" id="onlineScreen">
+      <div class="game-status">Онлайн‑игры (WebSocket)</div>
+
+      <!-- Поле для присоединения по ID -->
+      <div class="join-by-id">
+        <p>Присоединиться по ID комнаты:</p>
+        <div class="join-input-container">
+          <input type="text" class="join-by-id-input" id="joinByIdInput" 
+                 placeholder="Введите ID комнаты" maxlength="8">
+          <button class="btn btn-2p" id="joinByIdBtn" style="padding: 10px 15px;">
+            <span class="icon">➡️</span> Войти
+          </button>
+        </div>
+      </div>
+
+      <!-- Список доступных комнат -->
+      <div class="rooms-list-container">
+        <div class="rooms-header">
+          <p style="color: white; margin: 0;">Доступные комнаты:</p>
+          <button class="refresh-btn" id="refreshRoomsBtn" title="Обновить список">
+            🔄
+          </button>
+        </div>
+        <div class="rooms-list" id="roomsList">
+          <!-- Список комнат будет здесь -->
+        </div>
+      </div>
+
+      <!-- Создание комнаты -->
+      <div class="create-room-panel">
+        <p style="color: white; margin-bottom: 10px;">Создать новую комнату:</p>
+        <input type="text" class="create-room-input" id="roomNameInput" 
+               placeholder="Название комнаты (необязательно)" maxlength="30">
+        <div class="buttons-row">
+          <button class="btn btn-1p" id="createRoomBtn">
+            <span class="icon">➕</span> Создать комнату
+          </button>
+          <button class="btn btn-back" id="backToMenuBtn">
+            <span class="icon">←</span> В меню
+          </button>
+        </div>
+      </div>
+
+      <!-- Текущая комната (если создана) -->
+      <div class="room-info-panel" id="myRoomInfo" style="display: none;">
+        <p>🎮 Ваша комната создана!</p>
+        <div class="room-id-container">
+          <input type="text" class="room-id-input" id="myRoomIdDisplay" readonly>
+          <button class="btn btn-2p" id="copyRoomIdBtn" style="padding: 10px 15px;">
+            <span class="icon">📋</span> Скопировать
+          </button>
+        </div>
+        <p class="players-count" id="playersInRoom">Игроки: 1/2</p>
+        <p class="waiting-status" id="waitingStatus">Ожидаем соперника...</p>
+        <button class="btn btn-back" id="cancelRoomBtn" style="margin-top: 10px;">
+          <span class="icon">❌</span> Отменить комнату
+        </button>
+      </div>
+    </div>
+
+    <!-- Экран игры -->
+    <div class="game" id="game">
+      <div class="game-status" id="status">Ваш ход (X)</div>
+      <div class="board" id="board">
+        <!-- Ячейки поля будут созданы JavaScript -->
+      </div>
+      <button class="btn btn-back" id="backBtn">
+        <span class="icon">←</span>
+        Назад в меню
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ========== СОХРАНЕНИЕ НИКНЕЙМА В LOCALSTORAGE ==========
+    const NICKNAME_KEY = 'ticTacToeNickname';
+
+    function getNickname() {
+      return localStorage.getItem(NICKNAME_KEY) || 'Гость';
+    }
+
+    function saveNickname(nickname) {
+      const trimmed = nickname.trim();
+      if (trimmed) {
+        localStorage.setItem(NICKNAME_KEY, trimmed);
+        return trimmed;
+      }
+      return 'Гость';
+    }
+
+    // ========== СОСТОЯНИЕ ИГРЫ ==========
+    const state = {
+      mode: null,
+      board: Array(9).fill(''),
+      currentPlayer: 'X',
+      gameActive: false,
+      vsAI: false,
+      playerNickname: getNickname(),
+      online: {
+        roomId: null,
+        opponentName: 'Соперник',
+        isHost: false,
+        yourTurn: false,
+        gameStarted: false,
+        mySymbol: 'X'
+      }
+    };
+
+    // ========== ЭЛЕМЕНТЫ DOM ==========
+    const menuEl = document.getElementById('menu');
+    const gameEl = document.getElementById('game');
+    const nicknameScreenEl = document.getElementById('nicknameScreen');
+    const onlineScreenEl = document.getElementById('onlineScreen');
+    const statusEl = document.getElementById('status');
+    const boardEl = document.getElementById('board');
+    const backBtn = document.getElementById('backBtn');
+    const nicknameInput = document.getElementById('nicknameInput');
+    const saveNicknameBtn = document.getElementById('saveNicknameBtn');
+    const cancelNicknameBtn = document.getElementById('cancelNicknameBtn');
+    const changeNicknameBtn = document.getElementById('changeNicknameBtn');
+    const nicknameDisplay = document.getElementById('nicknameDisplay');
+    const currentNicknameDisplay = document.getElementById('currentNicknameDisplay');
+    const onlineBtn = document.getElementById('onlineBtn');
+    const createRoomBtn = document.getElementById('createRoomBtn');
+    const backToMenuBtn = document.getElementById('backToMenuBtn');
+    const copyRoomIdBtn = document.getElementById('copyRoomIdBtn');
+    const myRoomInfo = document.getElementById('myRoomInfo');
+    const myRoomIdDisplay = document.getElementById('myRoomIdDisplay');
+    const playersInRoom = document.getElementById('playersInRoom');
+    const waitingStatus = document.getElementById('waitingStatus');
+    const roomsList = document.getElementById('roomsList');
+    const joinByIdBtn = document.getElementById('joinByIdBtn');
+    const joinByIdInput = document.getElementById('joinByIdInput');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const refreshRoomsBtn = document.getElementById('refreshRoomsBtn');
+    const roomNameInput = document.getElementById('roomNameInput');
+    const cancelRoomBtn = document.getElementById('cancelRoomBtn');
+
+    // ========== WEBSOCKET КЛИЕНТ ==========
+    let socket = null;
+    const WS_URL = 'ws://localhost:8080';
+
+    function connectWebSocket() {
+      updateConnectionStatus('connecting', '🟡 Подключение...');
+      
+      try {
+        socket = new WebSocket(WS_URL);
+        
+        socket.onopen = () => {
+          updateConnectionStatus('connected', '🟢 Подключено');
+          console.log('✅ WebSocket подключен');
+          
+          // Запрашиваем список комнат при подключении
+          requestRoomList();
+        };
+        
+        socket.onclose = () => {
+          updateConnectionStatus('disconnected', '🔴 Отключено');
+          console.log('❌ WebSocket отключен');
+          
+          // Попытка переподключения через 3 секунды
+          setTimeout(() => {
+            if (!socket || socket.readyState === WebSocket.CLOSED) {
+              connectWebSocket();
+            }
+          }, 3000);
+        };
+        
+        socket.onerror = (error) => {
+          console.error('❌ WebSocket ошибка:', error);
+          updateConnectionStatus('disconnected', '🔴 Ошибка подключения');
+        };
+        
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            handleWebSocketMessage(data);
+          } catch (error) {
+            console.error('❌ Ошибка обработки сообщения:', error);
+          }
+        };
+      } catch (error) {
+        console.error('❌ Ошибка создания WebSocket:', error);
+        updateConnectionStatus('disconnected', '🔴 Сервер недоступен');
+      }
+    }
+
+    function updateConnectionStatus(status, text) {
+      connectionStatus.className = `connection-status ${status}`;
+      connectionStatus.textContent = text;
+    }
+
+    function sendWebSocketMessage(type, data = {}) {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        const message = { type, ...data };
+        socket.send(JSON.stringify(message));
+        return true;
+      } else {
+        console.warn('❌ WebSocket не подключен');
+        updateConnectionStatus('disconnected', '🔴 Нет подключения');
+        return false;
+      }
+    }
+
+    function requestRoomList() {
+      if (sendWebSocketMessage('get_rooms')) {
+        console.log('📨 Запрос списка комнат');
+      }
+    }
+
+    // ========== ОБРАБОТКА СООБЩЕНИЙ ОТ СЕРВЕРА ==========
+    function handleWebSocketMessage(data) {
+      console.log('📨 Получено:', data.type);
+      
+      switch (data.type) {
+        case 'room_created':
+          handleRoomCreated(data);
+          break;
+          
+        case 'room_list':
+          handleRoomList(data);
+          break;
+          
+        case 'game_start':
+          handleGameStart(data);
+          break;
+          
+        case 'move':
+          handleMove(data);
+          break;
+          
+        case 'player_joined':
+          handlePlayerJoined(data);
+          break;
+          
+        case 'opponent_left':
+          handleOpponentLeft(data);
+          break;
+          
+        case 'room_cancelled':
+          handleRoomCancelled();
+          break;
+          
+        case 'game_over':
+          handleGameOver(data);
+          break;
+          
+        case 'error':
+          alert(`❌ ${data.message}`);
+          break;
+          
+        case 'pong':
+          // Ответ на пинг
+          break;
+          
+        default:
+          console.warn('⚠️ Неизвестный тип сообщения:', data.type);
+      }
+    }
+
+    function handleRoomCreated(data) {
+      state.online.roomId = data.roomId;
+      state.online.isHost = true;
+      state.online.yourTurn = true;
+      state.online.gameStarted = false;
+
+      myRoomInfo.style.display = 'block';
+      myRoomIdDisplay.value = data.roomId;
+      playersInRoom.textContent = 'Игроки: 1/2';
+      waitingStatus.textContent = 'Ожидаем соперника...';
+      
+      updateStatus(`Комната создана: ${data.roomId}`);
+      requestRoomList(); // Обновляем список комнат
+    }
+
+    function handleRoomList(data) {
+      renderRoomsList(data.rooms);
+    }
+
+    function handleGameStart(data) {
+      state.online.roomId = data.roomId;
+      state.online.isHost = data.isHost;
+      state.online.yourTurn = data.yourTurn;
+      state.online.gameStarted = true;
+      state.online.opponentName = data.opponent;
+      state.online.mySymbol = data.symbol;
+
+      myRoomInfo.style.display = 'none';
+      waitingStatus.textContent = '';
+      
+      startOnlineGame();
+    }
+
+    function handleMove(data) {
+      state.board = data.board;
+      state.currentPlayer = data.turn;
+      state.online.yourTurn = data.yourTurn;
+      
+      renderBoard();
+      
+      if (checkGameOver()) return;
+      
+      updateStatus(
+        state.online.yourTurn
+          ? `Ваш ход (${state.online.mySymbol})`
+          : `Ход ${state.online.opponentName} (${state.online.mySymbol === 'X' ? 'O' : 'X'})`
+      );
+    }
+
+    function handlePlayerJoined(data) {
+      playersInRoom.textContent = 'Игроки: 2/2';
+      waitingStatus.textContent = 'Соперник найден! Начинаем игру...';
+      state.online.opponentName = data.opponent;
+      
+      // Обновляем список комнат (эта комната должна исчезнуть)
+      requestRoomList();
+    }
+
+    function handleOpponentLeft(data) {
+      if (state.gameActive && state.mode === 'online') {
+        state.gameActive = false;
+        updateStatus('Соперник отключился 😞');
+        setTimeout(() => {
+          clearRoom();
+          showScreen('menu');
+          alert('😞 Соперник отключился от игры');
+        }, 2000);
+      }
+    }
+
+    function handleRoomCancelled() {
+      clearRoom();
+      showScreen('online');
+      alert('❌ Комната отменена');
+      requestRoomList();
+    }
+
+    function handleGameOver(data) {
+      state.gameActive = false;
+      
+      if (data.winner === 'draw') {
+        updateStatus('🤝 Ничья!');
+        alert('🤝 Ничья!');
+      } else if (data.winner === state.online.mySymbol) {
+        updateStatus('🎉 Вы победили!');
+        alert('🎉 Вы победили!');
+      } else {
+        updateStatus(`😞 ${state.online.opponentName} победил!`);
+        alert(`😞 ${state.online.opponentName} победил!`);
+      }
+      
+      setTimeout(() => {
+        clearRoom();
+        showScreen('menu');
+      }, 3000);
+    }
+
+    // ========== ОТОБРАЖЕНИЕ СПИСКА КОМНАТ ==========
+    function renderRoomsList(rooms) {
+      roomsList.innerHTML = '';
+
+      if (!rooms || rooms.length === 0) {
+        roomsList.innerHTML = '<div class="empty-list">Нет доступных комнат. Создайте свою!</div>';
+        return;
+      }
+
+      rooms.forEach(room => {
+        const roomItem = document.createElement('div');
+        roomItem.className = 'room-item';
+        
+        roomItem.innerHTML = `
+          <div class="room-info">
+            <div class="room-name">${room.roomName}</div>
+            <div class="room-details">
+              <span>👤 ${room.hostName}</span>
+              <span>🎮 ${room.players}/2 игрока</span>
+              <span>🔑 ${room.id}</span>
+            </div>
+          </div>
+          <button class="join-btn" data-room-id="${room.id}">
+            Присоединиться
+          </button>
+        `;
+
+        roomsList.appendChild(roomItem);
+      });
+
+      // Добавляем обработчики для кнопок присоединения
+      document.querySelectorAll('.join-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const roomId = btn.getAttribute('data-room-id');
+          joinByIdInput.value = roomId;
+          joinRoom(roomId);
+        });
+      });
+    }
+
+    // ========== ОБНОВЛЕНИЕ ОТОБРАЖЕНИЯ НИКНЕЙМА ==========
+    function updateNicknameDisplay() {
+      nicknameDisplay.textContent = state.playerNickname;
+    }
+
+    // ========== ПЕРЕКЛЮЧЕНИЕ ЭКРАНОВ ==========
+    function showScreen(screen) {
+      // Скрываем все экраны
+      [menuEl, gameEl, nicknameScreenEl, onlineScreenEl].forEach(el => {
+        el.style.display = 'none';
+        el.classList.remove('active');
+      });
+
+      // Показываем нужный экран
+      setTimeout(() => {
+        if (screen === 'menu') {
+          menuEl.style.display = 'block';
+          setTimeout(() => menuEl.classList.add('active'), 10);
+        } else if (screen === 'game') {
+          gameEl.style.display = 'flex';
+          setTimeout(() => gameEl.classList.add('active'), 10);
+        } else if (screen === 'nickname') {
+          nicknameScreenEl.style.display = 'flex';
+          nicknameInput.value = state.playerNickname;
+          setTimeout(() => {
+            nicknameScreenEl.classList.add('active');
+            nicknameInput.focus();
+            nicknameInput.select();
+          }, 10);
+        } else if (screen === 'online') {
+          onlineScreenEl.style.display = 'flex';
+          setTimeout(() => onlineScreenEl.classList.add('active'), 10);
+          requestRoomList();
+        }
+      }, 50);
+    }
+
+    // ========== ИНИЦИАЛИЗАЦИЯ ПОЛЯ ==========
+    function initBoard() {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.addEventListener('click', () => makeMove(i));
+        boardEl.appendChild(cell);
+      }
+    }
+
+    // ========== НАЧАЛО НОВОЙ ИГРЫ ==========
+    function startGame(mode) {
+      state.mode = mode;
+      state.board = Array(9).fill('');
+      state.currentPlayer = 'X';
+      state.gameActive = true;
+      state.vsAI = (mode === '1p');
+
+      initBoard();
+      
+      if (mode === '1p') {
+        updateStatus(`Ходит ${state.playerNickname} (X)`);
+      } else if (mode === '2p') {
+        updateStatus(`Ход игрока 1 (X)`);
+      }
+      
+      showScreen('game');
+    }
+
+    // ========== СОЗДАНИЕ КОМНАТЫ ==========
+    function createRoom() {
+      const roomName = roomNameInput.value.trim() || `Комната ${state.playerNickname}`;
+      
+      if (!sendWebSocketMessage('create_room', { 
+        nickname: state.playerNickname,
+        roomName: roomName 
+      })) {
+        alert('❌ Нет подключения к серверу. Проверьте, запущен ли сервер WebSocket.');
+      }
+    }
+
+    // ========== ПРИСОЕДИНЕНИЕ ПО ID КОМНАТЫ ==========
+    function joinRoom(roomId = null) {
+      const roomIdToJoin = roomId || joinByIdInput.value.trim().toUpperCase();
+      
+      if (!roomIdToJoin) {
+        alert('❌ Введите ID комнаты!');
+        return;
+      }
+
+      if (roomIdToJoin === state.online.myRoom?.id) {
+        alert('❌ Вы не можете войти в свою комнату!');
+        return;
+      }
+
+      if (!sendWebSocketMessage('join_room', { 
+        roomId: roomIdToJoin,
+        nickname: state.playerNickname 
+      })) {
+        alert('❌ Нет подключения к серверу.');
+        return;
+      }
+      
+      joinByIdInput.value = '';
+    }
+
+    function joinByRoomId() {
+      joinRoom();
+    }
+
+    // ========== ОЧИСТКА КОМНАТЫ ==========
+    function clearRoom() {
+      state.online.roomId = null;
+      state.online.isHost = false;
+      state.online.yourTurn = false;
+      state.online.gameStarted = false;
+
+      myRoomInfo.style.display = 'none';
+      myRoomIdDisplay.value = '';
+      playersInRoom.textContent = '';
+      waitingStatus.textContent = '';
+    }
+
+    // ========== НАЧАЛО ОНЛАЙН-ИГРЫ ==========
+    function startOnlineGame() {
+      state.mode = 'online';
+      state.board = Array(9).fill('');
+      state.gameActive = true;
+      state.vsAI = false;
+      state.online.gameStarted = true;
+
+      initBoard();
+      updateStatus(
+        state.online.yourTurn
+          ? `Ваш ход (${state.online.mySymbol})`
+          : `Ход ${state.online.opponentName} (${state.online.mySymbol === 'X' ? 'O' : 'X'})`
+      );
+      showScreen('game');
+    }
+
+    // ========== КОПИРОВАНИЕ ID КОМНАТЫ ==========
+    function copyRoomId() {
+      myRoomIdDisplay.select();
+      document.execCommand('copy');
+      
+      const originalText = copyRoomIdBtn.innerHTML;
+      copyRoomIdBtn.innerHTML = '<span class="icon">✓</span> Скопировано!';
+      setTimeout(() => {
+        copyRoomIdBtn.innerHTML = originalText;
+      }, 2000);
+    }
+
+    // ========== ОТМЕНА КОМНАТЫ ==========
+    function cancelRoom() {
+      if (state.online.roomId && state.online.isHost) {
+        if (confirm('Вы уверены, что хотите отменить комнату?')) {
+          sendWebSocketMessage('cancel_room');
+        }
+      }
+    }
+
+    // ========== ОБНОВЛЕНИЕ СТАТУСА ==========
+    function updateStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    // ========== ХОД ИГРОКА ==========
+    function makeMove(index) {
+      if (!state.gameActive || state.board[index] !== '') return;
+
+      if (state.mode === '1p') {
+        // Режим против ИИ
+        state.board[index] = state.currentPlayer;
+        renderBoard();
+
+        if (checkGameOver()) return;
+
+        if (state.currentPlayer === 'X') {
+          state.currentPlayer = 'O';
+          updateStatus('Думает ИИ (O)...');
+          setTimeout(makeAIMove, 600 + Math.random() * 400);
+        } else {
+          state.currentPlayer = 'X';
+          updateStatus(`Ходит ${state.playerNickname} (X)`);
+        }
+      } 
+      else if (state.mode === '2p') {
+        // Режим для двоих
+        state.board[index] = state.currentPlayer;
+        renderBoard();
+
+        if (checkGameOver()) return;
+
+        state.currentPlayer = state.currentPlayer === 'X' ? 'O' : 'X';
+        updateStatus(`Ход игрока ${state.currentPlayer === 'X' ? '1 (X)' : '2 (O)'}`);
+      } 
+      else if (state.mode === 'online') {
+        // Онлайн-режим
+        if (!state.online.yourTurn) {
+          alert('⏳ Не ваш ход! Ждите хода соперника.');
+          return;
+        }
+
+        sendWebSocketMessage('make_move', {
+          roomId: state.online.roomId,
+          index: index
+        });
+
+        state.online.yourTurn = false;
+        updateStatus(`Ход ${state.online.opponentName}`);
+      }
+    }
+
+    // ========== ХОД ИИ ==========
+    function makeAIMove() {
+      if (!state.gameActive) return;
+
+      const available = state.board
+        .map((val, idx) => val === '' ? idx : -1)
+        .filter(idx => idx !== -1);
+
+      if (available.length === 0) return;
+
+      let chosenIndex;
+
+      // 1. Попытка выиграть
+      chosenIndex = findWinningMove('O');
+      if (chosenIndex === -1) {
+        // 2. Блокировка победы человека
+        chosenIndex = findWinningMove('X');
+      }
+      if (chosenIndex === -1) {
+        // 3. Стратегические ходы
+        if (Math.random() < 0.7) {
+          if (state.board[4] === '') chosenIndex = 4;
+          else {
+            const corners = [0, 2, 6, 8].filter(i => state.board[i] === '');
+            if (corners.length) chosenIndex = corners[Math.floor(Math.random() * corners.length)];
+          }
+        }
+        if (chosenIndex === -1 || Math.random() < 0.3) {
+          chosenIndex = available[Math.floor(Math.random() * available.length)];
+        }
+      }
+
+      state.board[chosenIndex] = 'O';
+      renderBoard();
+
+      if (checkGameOver()) return;
+
+      state.currentPlayer = 'X';
+      updateStatus(`Ходит ${state.playerNickname} (X)`);
+    }
+
+    // ========== ПОИСК ВЫИГРЫШНОГО ХОДА ==========
+    function findWinningMove(symbol) {
+      const winPatterns = [
+        [0,1,2], [3,4,5], [6,7,8],
+        [0,3,6], [1,4,7], [2,5,8],
+        [0,4,8], [2,4,6]
+      ];
+
+      for (const pattern of winPatterns) {
+        const [a, b, c] = pattern;
+        const cells = [state.board[a], state.board[b], state.board[c]];
+        const emptyIndex = pattern[cells.findIndex(cell => cell === '')];
+
+        if (cells.filter(c => c === symbol).length === 2 && cells.includes('')) {
+          return emptyIndex;
+        }
+      }
+      return -1;
+    }
+
+    // ========== ПРОВЕРКА КОНЦА ИГРЫ ==========
+    function checkGameOver() {
+      const winner = checkWinner();
+      if (winner) {
+        state.gameActive = false;
+        highlightWinningCells(winner.pattern);
+        
+        if (state.mode === '1p') {
+          if (winner.symbol === 'X') {
+            updateStatus(`${state.playerNickname} победил(а)! 🎉`);
+          } else {
+            updateStatus('ИИ победил! 🤖');
+          }
+        } else if (state.mode === '2p') {
+          updateStatus(`Игрок ${winner.symbol === 'X' ? '1 (X)' : '2 (O)'} победил! 🏆`);
+        } else if (state.mode === 'online') {
+          // Для онлайн-режима сервер сам отправит game_over
+        }
+        return true;
+      }
+
+      if (state.board.every(cell => cell !== '')) {
+        state.gameActive = false;
+        updateStatus('Ничья! 🤝');
+        return true;
+      }
+
+      return false;
+    }
+
+    // ========== ПРОВЕРКА ПОБЕДИТЕЛЯ ==========
+    function checkWinner() {
+      const winPatterns = [
+        [0,1,2], [3,4,5], [6,7,8],
+        [0,3,6], [1,4,7], [2,5,8],
+        [0,4,8], [2,4,6]
+      ];
+
+      for (const pattern of winPatterns) {
+        const [a, b, c] = pattern;
+        if (state.board[a] && state.board[a] === state.board[b] && state.board[a] === state.board[c]) {
+          return { symbol: state.board[a], pattern };
+        }
+      }
+      return null;
+    }
+
+    // ========== ПОДСВЕТКА ВЫИГРЫШНОЙ КОМБИНАЦИИ ==========
+    function highlightWinningCells(pattern) {
+      pattern.forEach(index => {
+        const cell = boardEl.children[index];
+        cell.classList.add('win');
+      });
+    }
+
+    // ========== ОТРИСОВКА ПОЛЯ ==========
+    function renderBoard() {
+      const cells = document.querySelectorAll('.cell');
+      cells.forEach((cell, index) => {
+        cell.textContent = state.board[index];
+        cell.className = 'cell';
+        if (state.board[index]) {
+          cell.classList.add(state.board[index].toLowerCase());
+          cell.classList.add('disabled');
+        }
+        if (!state.gameActive || 
+            (state.mode === 'online' && !state.online.yourTurn)) {
+          cell.classList.add('disabled');
+        }
+      });
+    }
+
+    // ========== ОБРАБОТЧИКИ СОБЫТИЙ ==========
+    // Кнопки выбора режима (1 игрок, 2 игрока)
+    document.querySelectorAll('.btn[data-mode]').forEach(btn => {
+      btn.addEventListener('click', () => startGame(btn.dataset.mode));
+    });
+
+    // Кнопка "Назад" из игры
+    backBtn.addEventListener('click', () => {
+      state.gameActive = false;
+      if (state.mode === 'online' && state.online.roomId) {
+        sendWebSocketMessage('leave_room', { roomId: state.online.roomId });
+        clearRoom();
+      }
+      showScreen('menu');
+    });
+
+    // Смена никнейма
+    changeNicknameBtn.addEventListener('click', () => {
+      showScreen('nickname');
+    });
+
+    // Сохранение никнейма
+    saveNicknameBtn.addEventListener('click', () => {
+      const newNickname = saveNickname(nicknameInput.value);
+      state.playerNickname = newNickname;
+      updateNicknameDisplay();
+      showScreen('menu');
+    });
+
+    // Отмена ввода никнейма
+    cancelNicknameBtn.addEventListener('click', () => {
+      showScreen('menu');
+    });
+
+    // Enter для сохранения никнейма
+    nicknameInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        saveNicknameBtn.click();
+      }
+    });
+
+    // Онлайн-режим
+    onlineBtn.addEventListener('click', () => {
+      showScreen('online');
+    });
+
+    // Создание комнаты
+    createRoomBtn.addEventListener('click', createRoom);
+
+    // Отмена комнаты
+    cancelRoomBtn.addEventListener('click', cancelRoom);
+
+    // Назад в меню из онлайн-экрана
+    backToMenuBtn.addEventListener('click', () => {
+      if (state.online.roomId && state.online.isHost) {
+        if (confirm('Отменить комнату и вернуться в меню?')) {
+          sendWebSocketMessage('cancel_room');
+        }
+      } else {
+        clearRoom();
+        showScreen('menu');
+      }
+    });
+
+    // Обновление списка комнат
+    refreshRoomsBtn.addEventListener('click', requestRoomList);
+
+    // Присоединение по ID
+    joinByIdBtn.addEventListener('click', joinByRoomId);
+
+    // Enter для ввода ID комнаты
+    joinByIdInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') joinByRoomId();
+    });
+
+    // Enter для названия комнаты
+    roomNameInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') createRoom();
+    });
+
+    // ========== ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ ==========
+    function init() {
+      updateNicknameDisplay();
+      initBoard();
+      showScreen('menu');
+      connectWebSocket();
+      
+      // Пинг каждые 30 секунд для поддержания соединения
+      setInterval(() => {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          sendWebSocketMessage('ping');
+        }
+      }, 30000);
+    }
+
+    // Запуск приложения
+    init();
+  </script>
+</body>
+</html>
